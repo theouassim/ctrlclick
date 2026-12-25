@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "favicon",
+  "name": {
+    "fr": "Pack favicon",
+    "en": "Favicon pack"
+  },
+  "description": {
+    "fr": "Un logo donne toutes les tailles d'icône du site",
+    "en": "One logo gives every site icon size"
+  },
+  "icon": "app-window",
+  "kind": "script",
+  "accepts": [
+    "public.image"
+  ],
+  "permissions": {
+    "network": false
+  },
+  "dependencies": [],
+  "author": "clickway",
+  "version": "1.0.0"
+}

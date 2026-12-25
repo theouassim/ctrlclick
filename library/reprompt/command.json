@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "reprompt",
+  "name": {
+    "fr": "Reprompt",
+    "en": "Reprompt"
+  },
+  "description": {
+    "fr": "Transforme un brouillon en prompt clair",
+    "en": "Turns a rough draft into a clear prompt"
+  },
+  "icon": "wand-sparkles",
+  "kind": "prompt",
+  "accepts": [],
+  "permissions": {
+    "network": false
+  },
+  "dependencies": [],
+  "author": "clickway",
+  "version": "1.0.0"
+}

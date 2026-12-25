@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "video-fond",
+  "name": {
+    "fr": "Vidéo de fond",
+    "en": "Background video"
+  },
+  "description": {
+    "fr": "Sans son, très légère, avec son image d'attente",
+    "en": "Muted and very light, with its poster image"
+  },
+  "icon": "clapperboard",
+  "kind": "script",
+  "accepts": [
+    "public.movie"
+  ],
+  "permissions": {
+    "network": false
+  },
+  "dependencies": [
+    "ffmpeg"
+  ],
+  "author": "clickway",
+  "version": "1.0.0"
+}

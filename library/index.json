@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "commands": [
+    {
+      "id": "favicon",
+      "files": {
+        "command.json": "a2b329a54d064965d897cc4d2fc1a800fc36b2cfc62f634e40511142838a9106",
+        "run.sh": "6ad8924049aef78b639122c03f20494dd28ac2c6937f4918480e832b350adb61"
+      }
+    },
+    {
+      "id": "images-webp",
+      "files": {
+        "command.json": "436d2e90e9ca5f183e5422d75af91ccfee3aba480e9e173a5d04eafacd65f61f",
+        "run.sh": "11b9d43442f2518d924a0060b5d636949a256074d81c2e83e291ebbf12f19a75"
+      }
+    },
+    {
+      "id": "miniature",
+      "files": {
+        "command.json": "b0fb715341ee56ceb48aec3fd55e5eeeea9a3e1fad4f33b345358a22c760182b",
+        "run.sh": "c0af95efc15d0246b3c876045a090529aed5c04434954962c43cc3f7906b0f8d"
+      }
+    },
+    {
+      "id": "mov-mp4",
+      "files": {
+        "command.json": "34f892157a24b227d52e379705577168723346255cdedeaef78f2cd1b4c86628",
+        "run.sh": "69e92b53a6e90d4b3c4dfdd446a500c5e57250f4afd4ad9218ff0c3a810cee4d"
+      }
+    },
+    {
+      "id": "reprompt",
+      "files": {
+        "command.json": "46eb8dd235056a8cc491fffde24c9cc3e3efb9f500c9629b2ca846f97e2f0712",
+        "prompt.md": "7b7bb63af1daada0d8b2a65663e9d184012fe3fb826c11d7512145b824879ea3"
+      }
+    },
+    {
+      "id": "son-mp3",
+      "files": {
+        "command.json": "e20158f448b434904f676f234d422f91d663441a2415646e7f1a366fc6829bc6",
+        "run.sh": "14fdd07e096c491206418404c44f325985a3636a8132a33147c820eb79073008"
+      }
+    },
+    {
+      "id": "video-fond",
+      "files": {
+        "command.json": "95a9f0ce3158f97730a849ba439b336dd818f67bedb08a137708c1cf2bc00d29",
+        "run.sh": "3ab14c115279e576cf4853a54caf83e5e32441c6d15b6f182b73f687af0ca8d4"
+      }
+    },
+    {
+      "id": "video-framer",
+      "files": {
+        "command.json": "0209f4d7cace7aeb6eb9e49a1a11ba86011ea735e1efa75a746ba4a3dec3559c",
+        "run.sh": "c8aa4123b9b00c67f2788aaddcf079d61ecc12bf0e09d7020236af37f42eb6c8"
+      }
+    }
+  ]
+}

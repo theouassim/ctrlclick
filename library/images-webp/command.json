@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "images-webp",
+  "name": {
+    "fr": "Images en WebP",
+    "en": "Images to WebP"
+  },
+  "description": {
+    "fr": "Convertit en WebP, 2400 px de large au plus",
+    "en": "Converts to WebP, 2400 px wide at most"
+  },
+  "icon": "images",
+  "kind": "script",
+  "accepts": [
+    "public.image"
+  ],
+  "permissions": {
+    "network": false
+  },
+  "dependencies": [
+    "cwebp"
+  ],
+  "author": "clickway",
+  "version": "1.0.0"
+}

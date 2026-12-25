@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "id": "video-framer",
+  "name": {
+    "fr": "Vidéo pour Framer",
+    "en": "Video for Framer"
+  },
+  "description": {
+    "fr": "MP4 léger, 1080p au plus, sous 50 Mo",
+    "en": "Light MP4, 1080p at most, under 50 MB"
+  },
+  "icon": "film",
+  "kind": "script",
+  "accepts": [
+    "public.movie"
+  ],
+  "permissions": {
+    "network": false
+  },
+  "dependencies": [
+    "ffmpeg",
+    "ffprobe"
+  ],
+  "author": "clickway",
+  "version": "1.0.0"
+}

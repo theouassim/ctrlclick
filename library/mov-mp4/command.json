@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "id": "mov-mp4",
+  "name": {
+    "fr": "MOV vers MP4",
+    "en": "MOV to MP4"
+  },
+  "description": {
+    "fr": "Un MP4 lisible partout, même qualité",
+    "en": "An MP4 that plays everywhere, same quality"
+  },
+  "icon": "file-video",
+  "kind": "script",
+  "accepts": [
+    "public.movie"
+  ],
+  "permissions": {
+    "network": false
+  },
+  "dependencies": [
+    "ffmpeg",
+    "ffprobe"
+  ],
+  "author": "clickway",
+  "version": "1.0.0"
+}

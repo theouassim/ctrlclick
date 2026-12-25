@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "miniature",
+  "name": {
+    "fr": "Miniature",
+    "en": "Thumbnail"
+  },
+  "description": {
+    "fr": "La première image de la vidéo en JPG",
+    "en": "The first frame of the video as a JPG"
+  },
+  "icon": "image",
+  "kind": "script",
+  "accepts": [
+    "public.movie"
+  ],
+  "permissions": {
+    "network": false
+  },
+  "dependencies": [
+    "ffmpeg"
+  ],
+  "author": "clickway",
+  "version": "1.0.0"
+}

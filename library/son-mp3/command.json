@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "son-mp3",
+  "name": {
+    "fr": "Extraire le son",
+    "en": "Extract audio"
+  },
+  "description": {
+    "fr": "Le son de la vidéo en MP3",
+    "en": "The video's sound as an MP3"
+  },
+  "icon": "audio-lines",
+  "kind": "script",
+  "accepts": [
+    "public.movie"
+  ],
+  "permissions": {
+    "network": false
+  },
+  "dependencies": [
+    "ffmpeg"
+  ],
+  "author": "clickway",
+  "version": "1.0.0"
+}
