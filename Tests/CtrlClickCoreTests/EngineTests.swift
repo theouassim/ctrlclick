@@ -50,6 +50,33 @@ final class EngineTests: XCTestCase {
     }
     var leftovers: [String] { ((try? FileManager.default.contentsOfDirectory(atPath: JobDirectory.root.path)) ?? []) }
 
+    func testReunirDesFichiers() throws {
+        var command = script("cat \"$@\" > \"$OUT_DIR/tout.txt\"")
+        let single = command.fingerprint
+        command.manifest.input = .all
+        XCTAssertNotEqual(command.fingerprint, single)
+        // Deux fichiers du même nom, et un ordre naturel : 2 avant 10.
+        var files: [URL] = []
+        for (path, text) in [("b/10.txt", "dix "), ("a/2.txt", "deux "), ("b/2.txt", "deux ")] {
+            let url = dir.appending(path: path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: url)
+            files.append(url)
+        }
+        let result = try Job().run(command, inputs: files, destination: dir)
+        XCTAssertEqual(try String(contentsOf: result.outputs[0], encoding: .utf8), "deux deux dix ")
+    }
+
+    func testMessageDErreurSansNomDeFichier() throws {
+        let url = dir.appending(path: "contrat Dupont.txt")
+        try Data("x".utf8).write(to: url)
+        XCTAssertThrowsError(try Job().run(script("echo \"échec sur $1\" >&2; exit 1"), input: url, destination: dir)) {
+            let detail = ($0 as? EngineError)?.technicalDetail ?? ""
+            XCTAssertTrue(detail.contains("INPUT"), detail)
+            XCTAssertFalse(detail.contains("Dupont"), detail)
+        }
+    }
+
     // MARK: Commandes livrées
 
     func testMovVersMp4() throws {

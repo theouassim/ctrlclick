@@ -15,6 +15,15 @@ App macOS (SwiftUI, Swift Package Manager) qui fabrique des commandes pour le cl
 
 ## Essais sans toucher aux vraies données
 `CTRLCLICK_HOME` et `CTRLCLICK_SERVICES` déplacent les données et les actions rapides.
+`CTRLCLICK_DIST` construit l'app ailleurs que dans `dist/`, qui peut être en cours d'utilisation.
+Une IA d'essai : fournisseur « Compatible OpenAI » avec une adresse `http://localhost:…`, sans clé.
+
+## À savoir
+- Les appels d'IA sont en HTTP direct : pas de SDK Swift officiel. La liste des modèles vient du fournisseur, aucun nom n'est écrit dans le code.
+- Une action de texte ne doit jamais finir en erreur : macOS bloquerait l'app appelante. En cas d'échec, sortir avec 0 sans rien écrire.
+- Dictée : `DictationTranscriber` (macOS 26). La langue doit être réservée par l'app même si elle est déjà installée.
+- `input: "all"` dans `command.json` : une seule exécution avec tous les fichiers, pour les réunir.
 
 ## Avancement
-Faits : prototypes, moteur, trois écrans. Reste : création par IA et dictée, commandes de texte, réglages, partage, README, licence.
+Faits : prototypes, moteur, trois écrans, création par IA et dictée, commandes de texte, réglages. Reste : partage, README, licence.
+Jamais essayés pour de vrai : un vrai fournisseur d'IA, le micro, le raccourci global (demande l'autorisation Accessibilité), le remplacement de texte dans plusieurs apps.

@@ -14,6 +14,8 @@ struct CtrlClickApp: App {
         .defaultSize(width: 720, height: 520)
         .windowToolbarStyle(.unified)
 
+        Settings { SettingsView().environment(model) }
+
         MenuBarExtra {
             MenuBarContent().environment(model)
         } label: {
@@ -35,19 +37,20 @@ struct MenuBarContent: View {
     var body: some View {
         ForEach(model.commands) { command in
             Toggle(command.name, isOn: Binding(get: { model.isActive(command) }, set: { model.setActive(command, $0) }))
-                .disabled(model.needsAI(command))
         }
         Divider()
         Button(tr("Ouvrir \(AppInfo.name)", "Open \(AppInfo.name)")) {
             openWindow(id: "main")
             NSApp.activate()
         }
+        SettingsLink { Text(tr("Réglages…", "Settings…")) }
         Button(tr("Quitter", "Quit")) { NSApp.terminate(nil) }.keyboardShortcut("q")
     }
 }
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         @Bindable var model = model
@@ -67,6 +70,10 @@ struct RootView: View {
                     .pickerStyle(.segmented)
                     .labelsHidden()
                 }
+                ToolbarItem(placement: .primaryAction) {
+                    Button { openSettings() } label: { Icon(name: "settings", size: 16) }
+                        .help(tr("Réglages", "Settings")).accessibilityLabel(tr("Réglages", "Settings"))
+                }
             }
             .toolbar(removing: .title)
             .navigationDestination(for: AppModel.Route.self) { route in
@@ -78,8 +85,19 @@ struct RootView: View {
         .alert(tr("Impossible de continuer", "Couldn't continue"), isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
             Button("OK") {}
         } message: { Text(model.errorMessage ?? "") }
+        .alert(tr("Connecte d'abord une IA", "Connect an AI first"), isPresented: $model.showsNoAI) {
+            Button(tr("Ouvrir les réglages", "Open Settings")) { openSettings() }
+            Button(tr("Plus tard", "Later"), role: .cancel) {}
+        } message: {
+            Text(tr("Il faut une clé API, ou un modèle installé sur ce Mac avec Ollama.", "You need an API key, or a model installed on this Mac with Ollama."))
+        }
+        .alert(tr("Envoyer à \(model.preferences.destination) ?", "Send to \(model.preferences.destination)?"),
+               isPresented: Binding(get: { model.consentRequest != nil }, set: { if !$0 { model.consentRequest = nil } })) {
+            if let request = model.consentRequest { Button(tr("Continuer", "Continue")) { model.grantConsent(request) } }
+            Button(tr("Annuler", "Cancel"), role: .cancel) {}
+        } message: { Text(model.consentMessage) }
         #if DEBUG
-        .onAppear { Preview.apply(to: model) }
+        .onAppear { if Preview.env["CTRLCLICK_SCREEN"] == "settings" { openSettings() }; Preview.apply(to: model) }
         #endif
     }
 }
@@ -107,15 +125,16 @@ struct RootView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay - 0.6) { NSApp.activate(ignoringOtherApps: true) }
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
             typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
-            let window = NSApp.windows.filter { $0.isVisible && $0.frame.height > 60 }.max { $0.frame.width < $1.frame.width }
-            if env["CTRLCLICK_CAPTURE_MODE"] == "draw", let view = window?.contentView?.superview ?? window?.contentView,
+            let window = NSApp.windows.filter { $0.isVisible && $0.frame.height > 60 && (env["CTRLCLICK_SCREEN"] != "settings" || $0.frame.width < 540) }.max { $0.frame.width < $1.frame.width }
+            let target = window?.attachedSheet ?? window
+            if env["CTRLCLICK_CAPTURE_MODE"] == "draw", let view = target?.contentView?.superview ?? target?.contentView,
                let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
                 // Écran verrouillé : la fenêtre se dessine elle-même.
                 view.cacheDisplay(in: view.bounds, to: bitmap)
                 try? bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
                 exit(0)
             }
-            if let window, let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage"),
+            if let window = target, let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage"),
                let image = unsafeBitCast(symbol, to: Capture.self)(.null, 1 << 3, UInt32(window.windowNumber), 1)?.takeRetainedValue(),
                let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) {
                 try? data.write(to: URL(fileURLWithPath: path))

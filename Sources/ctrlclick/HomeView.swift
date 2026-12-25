@@ -4,17 +4,18 @@ import SwiftUI
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var request = ""
-    @State private var showsNotice = false
+    @State private var composer = Composer()
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                RequestField(text: $request, onSubmit: { showsNotice = true }, onDictate: { showsNotice = true })
-                    .popover(isPresented: $showsNotice, arrowEdge: .bottom) {
-                        Text(tr("La création à la voix et à l'écrit arrive à la prochaine étape.", "Creating by voice or text comes in the next step."))
-                            .padding(14)
+                RequestField(composer: composer, placeholder: tr("Que veux-tu automatiser ?", "What do you want to automate?")) {
+                    composer.submit(model) { command in
+                        // Enregistrée tout de suite pour ne rien perdre, mais inactive tant qu'elle n'est pas essayée.
+                        model.save(command)
+                        model.path = [.editor(command.id)]
                     }
+                }
                 if model.commands.isEmpty { examples } else { rows }
             }
             .padding(.horizontal, 28)
@@ -42,34 +43,9 @@ struct HomeView: View {
             ForEach([tr("Compresse mes vidéos sous 50 Mo", "Compress my videos under 50 MB"),
                      tr("Convertis mes photos en JPG", "Convert my photos to JPG"),
                      tr("Réunis ces PDF en un seul", "Merge these PDFs into one")], id: \.self) { example in
-                Button(example) { request = example }.buttonStyle(.link)
+                Button(example) { composer.text = example }.buttonStyle(.link)
             }
         }
-    }
-}
-
-struct RequestField: View {
-    @Binding var text: String
-    let onSubmit: () -> Void
-    let onDictate: () -> Void
-    @FocusState private var isFocused: Bool
-
-    var body: some View {
-        HStack(spacing: 8) {
-            TextField(tr("Que veux-tu automatiser ?", "What do you want to automate?"), text: $text, axis: .vertical)
-                .textFieldStyle(.plain)
-                .font(.title3)
-                .lineLimit(1...4)
-                .focused($isFocused)
-                .onSubmit { if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { onSubmit() } }
-            IconButton(icon: "mic", title: tr("Dicter", "Dictate"), size: 18, action: onDictate)
-        }
-        .padding(.leading, 16)
-        .padding(.trailing, 10)
-        .padding(.vertical, 11)
-        .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .contentShape(Rectangle())
-        .onTapGesture { isFocused = true }
     }
 }
 
@@ -102,8 +78,7 @@ struct CommandRow: View {
                     .toggleStyle(.switch)
                     .controlSize(.small)
                     .labelsHidden()
-                    .disabled(model.needsAI(command))
-                    .help(model.needsAI(command) ? tr("Demande une clé d'IA", "Needs an AI key") : tr("Afficher dans le clic droit", "Show in the right-click menu"))
+                    .help(model.needsAI(command) ? tr("Demande une IA, à connecter dans les réglages", "Needs an AI, connected in Settings") : tr("Afficher dans le clic droit", "Show in the right-click menu"))
             }
             .padding(.vertical, 9)
             if isExpanded { details.transition(.opacity) }
@@ -124,7 +99,7 @@ struct CommandRow: View {
                 Text(command.summary)
                 Text(command.permissionsLabel).foregroundStyle(.secondary)
                 if model.needsAI(command) {
-                    Text(tr("Demande une clé d'IA, à ajouter dans les réglages.", "Needs an AI key, added in Settings.")).foregroundStyle(.secondary)
+                    Text(tr("Demande une IA, à connecter dans les réglages.", "Needs an AI, connected in Settings.")).foregroundStyle(.secondary)
                 }
             }
             .font(.callout)

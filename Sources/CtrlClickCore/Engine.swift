@@ -55,11 +55,18 @@ public final class Job: @unchecked Sendable {
     }
 
     public func run(_ command: Command, input: URL, destination: URL, timeout: TimeInterval = 3600) throws -> JobResult {
+        try run(command, inputs: [input], destination: destination, timeout: timeout)
+    }
+
+    public func run(_ command: Command, inputs: [URL], destination: URL, timeout: TimeInterval = 3600) throws -> JobResult {
         guard command.manifest.kind == .script else { throw EngineError.notAScript }
         try Validator.validate(command)
         let missing = Dependency.missing(for: command)
         guard missing.isEmpty else { throw EngineError.missingTools(missing) }
-        guard isRegularFile(input), command.accepts(input) else { throw EngineError.unsupportedFile(input.lastPathComponent) }
+        // Un ordre stable quand on réunit des fichiers : 1, 2, 10.
+        let inputs = inputs.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+        guard let input = inputs.first else { throw EngineError.failed("") }
+        for file in inputs where !isRegularFile(file) || !command.accepts(file) { throw EngineError.unsupportedFile(file.lastPathComponent) }
 
         let fm = FileManager.default
         let job = try JobDirectory.make()
@@ -68,19 +75,34 @@ public final class Job: @unchecked Sendable {
         for dir in [inDir, outDir, tmpDir] { try fm.createDirectory(at: dir, withIntermediateDirectories: false) }
 
         // Sur un disque APFS, cette copie est instantanée et ne prend pas de place.
-        let copy = inDir.appending(path: input.lastPathComponent)
-        try fm.copyItem(at: input, to: copy)
+        // Un sous-dossier par fichier : deux fichiers du même nom peuvent venir de dossiers différents.
+        var copies: [String] = []
+        for (index, file) in inputs.enumerated() {
+            let folder = inDir.appending(path: String(index))
+            try fm.createDirectory(at: folder, withIntermediateDirectories: false)
+            let copy = folder.appending(path: file.lastPathComponent)
+            try fm.copyItem(at: file, to: copy)
+            copies.append(copy.path)
+        }
         let script = job.appending(path: "run.sh")
         try Data(command.body.utf8).write(to: script)
         let stdout = job.appending(path: "stdout.txt"), stderr = job.appending(path: "stderr.txt")
 
         let status = try execute(
-            ["/usr/bin/sandbox-exec", "-D", "JOB=\(job.path)", "-p", Sandbox.profile, "/bin/bash", script.path, copy.path],
+            ["/usr/bin/sandbox-exec", "-D", "JOB=\(job.path)", "-p", Sandbox.profile, "/bin/bash", script.path] + copies,
             environment: ["PATH": Dependency.directories.joined(separator: ":"), "HOME": tmpDir.path, "TMPDIR": tmpDir.path,
                           "OUT_DIR": outDir.path, "ORIENTATION": String(orientation(of: input)), "UI_LANG": Lang.code, "LANG": "en_US.UTF-8", "LC_ALL": "en_US.UTF-8"],
             directory: tmpDir.path, stdout: stdout.path, stderr: stderr.path, timeout: timeout)
 
-        guard status == 0 else { throw EngineError.failed(tail(of: stderr)) }
+        guard status == 0 else {
+            // Ni chemin ni nom de fichier : ce message peut être envoyé à l'IA pour une correction.
+            var log = tail(of: stderr)
+            for (copy, file) in zip(copies, inputs) {
+                log = log.replacingOccurrences(of: copy, with: "INPUT")
+                    .replacingOccurrences(of: file.deletingPathExtension().lastPathComponent, with: "INPUT")
+            }
+            throw EngineError.failed(log.replacingOccurrences(of: job.path, with: "JOB"))
+        }
         let note = tail(of: stdout)
         let outputs = try collect(from: outDir, to: destination)
         if outputs.isEmpty && note.isEmpty {

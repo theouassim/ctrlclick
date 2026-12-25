@@ -36,6 +36,8 @@ public enum Validator {
             else { throw ValidationError.name }
         }
         guard !command.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ValidationError.empty }
+        // Ces noms sont affichés dans une ligne « brew install » à copier : aucun caractère spécial.
+        guard m.dependencies.allSatisfy({ $0.range(of: "^[a-z0-9][a-z0-9+._-]{0,40}$", options: .regularExpression) != nil }) else { throw ValidationError.identifier }
         guard m.kind == .script else { return }
         guard !m.accepts.isEmpty, command.acceptedTypes.count == m.accepts.count else { throw ValidationError.types }
         guard !m.permissions.network else { throw ValidationError.network }

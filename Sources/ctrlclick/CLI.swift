@@ -16,7 +16,7 @@ import SwiftUI
         #endif
         let store = Store()
         let session = RunSession(command: store.command(id: id), isApproved: store.command(id: id).map(store.isActive) ?? false, files: files)
-        let panel = ResultPanel(session: session)
+        let panel = FloatingPanel(ResultView(session: session, close: { NSApp.terminate(nil) }))
         panel.show()
         session.start()
         #if DEBUG
@@ -38,9 +38,48 @@ import SwiftUI
     }
     #endif
 
+    /// Appelé par le menu Services : le texte sélectionné arrive en entrée, le résultat remplace la sélection.
+    /// En cas de problème, on sort sans rien écrire : la sélection reste telle quelle.
+    /// Surtout pas de code d'erreur : macOS laisserait l'app appelante bloquée jusqu'au délai maximum.
     static func text(_ arguments: [String]) {
-        // Les commandes de texte arrivent avec le branchement de l'IA. En attendant, le texte ressort inchangé.
-        FileHandle.standardOutput.write(FileHandle.standardInput.readDataToEndOfFile())
+        let input = String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)
+        let store = Store()
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        let action = TextAction()
+        Task {
+            do {
+                guard let id = arguments.first, let command = store.command(id: id), store.isActive(command) else { throw EngineError.notApproved }
+                let result = try await action.run(command, text: input, preferences: .load())
+                FileHandle.standardOutput.write(Data(result.utf8))
+                exit(0)
+            } catch {
+                if !(error is CancellationError) { showNotice(error.localizedDescription) }
+                exit(0)
+            }
+        }
+        app.run()
+    }
+
+    /// L'app qui attend le texte est bloquée tant que ce programme tourne : l'explication s'affiche donc dans un autre.
+    private static func showNotice(_ message: String) {
+        let process = Process()
+        process.executableURL = Bundle.main.executableURL
+        process.arguments = ["notice", message]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try? process.run()
+    }
+
+    static func notice(_ message: String) {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        let panel = FloatingPanel(NoticeView(message: message) { NSApp.terminate(nil) })
+        panel.show()
+        #if DEBUG
+        Preview.capture()
+        #endif
+        app.run()
     }
 }
 
@@ -52,7 +91,7 @@ final class RunSession {
     let isApproved: Bool
     let files: [URL]
     var done = 0
-    var results: [(before: Int64, facts: FileFacts)] = []
+    var results: [(before: Int64?, facts: FileFacts)] = []
     var notes: [Failure] = []
     var failures: [Failure] = []
     var isFinished = false
@@ -68,18 +107,21 @@ final class RunSession {
                 failures = [Failure(name: tr("Commande à vérifier", "Command needs review"), message: EngineError.notApproved.localizedDescription)]
                 return
             }
-            for file in files where !isStopped {
+            // Une commande qui réunit des fichiers tourne une seule fois, avec toute la sélection.
+            let batches = command.takesAllFiles ? [files] : files.map { [$0] }
+            for batch in batches where !isStopped {
+                let file = batch[0]
                 let job = Job()
                 self.job = job
                 do {
-                    let result = try await Task.detached { try job.run(command, input: file, destination: file.deletingLastPathComponent()) }.value
-                    let before = Int64((try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+                    let result = try await Task.detached { try job.run(command, inputs: batch, destination: file.deletingLastPathComponent()) }.value
+                    let before = command.takesAllFiles ? nil : Int64((try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
                     for output in result.outputs { results.append((before, await FileFacts.read(output))) }
                     if let note = result.note { notes.append(Failure(name: file.lastPathComponent, message: note)) }
                 } catch {
                     failures.append(Failure(name: file.lastPathComponent, message: error.localizedDescription))
                 }
-                done += 1
+                done += batch.count
             }
         }
     }
@@ -87,18 +129,19 @@ final class RunSession {
     func stop() { isStopped = true; job?.cancel() }
 }
 
-/// Petite fenêtre flottante en bas à droite : progression, puis résultat à glisser où on veut.
-@MainActor final class ResultPanel {
+/// Petite fenêtre flottante en bas à droite. Elle ne prend jamais la main sur l'app en cours.
+@MainActor final class FloatingPanel {
     private let panel: NSPanel
 
-    init(session: RunSession) {
+    init(_ content: some View) {
         panel = NSPanel(contentRect: .zero, styleMask: [.nonactivatingPanel, .fullSizeContentView, .borderless], backing: .buffered, defer: false)
         panel.level = .floating
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
+        panel.isReleasedWhenClosed = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        let host = NSHostingController(rootView: ResultView(session: session, close: { NSApp.terminate(nil) }))
+        let host = NSHostingController(rootView: content)
         host.sizingOptions = .preferredContentSize
         panel.contentViewController = host
         NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification, object: panel, queue: .main) { [weak panel] _ in
@@ -107,10 +150,18 @@ final class RunSession {
     }
 
     func show() { Self.place(panel); panel.orderFrontRegardless() }
+    func close() { panel.close() }
 
     private static func place(_ panel: NSPanel) {
         guard let area = NSScreen.main?.visibleFrame else { return }
         panel.setFrameOrigin(NSPoint(x: area.maxX - panel.frame.width - 16, y: area.minY + 16))
+    }
+}
+
+extension View {
+    func floatingCard() -> some View {
+        padding(14).frame(width: 320, alignment: .leading)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 
@@ -131,7 +182,7 @@ struct ResultView: View {
                 }
             }
             if !session.isFinished {
-                if session.files.count > 1 { ProgressView(value: Double(session.done), total: Double(session.files.count)) } else { ProgressView().progressViewStyle(.linear) }
+                if session.files.count > 1 && session.command?.takesAllFiles != true { ProgressView(value: Double(session.done), total: Double(session.files.count)) } else { ProgressView().progressViewStyle(.linear) }
                 Text(session.files[min(session.done, session.files.count - 1)].lastPathComponent)
                     .font(.subheadline).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
@@ -143,9 +194,7 @@ struct ResultView: View {
                 }
             }
         }
-        .padding(14)
-        .frame(width: 320, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .floatingCard()
         .onHover { isHovered = $0 }
         .task(id: "\(session.isFinished)\(isHovered)") {
             guard session.isFinished, !isHovered else { return }
@@ -165,7 +214,7 @@ struct ResultView: View {
         return tr("C'est prêt", "Ready")
     }
 
-    private func resultRow(_ before: Int64, _ facts: FileFacts) -> some View {
+    private func resultRow(_ before: Int64?, _ facts: FileFacts) -> some View {
         Button { NSWorkspace.shared.activateFileViewerSelecting([facts.url]) } label: {
             HStack(spacing: 10) {
                 Group {
@@ -175,7 +224,7 @@ struct ResultView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(facts.url.lastPathComponent).lineLimit(1).truncationMode(.middle)
-                    Text("\(before.formatted(.byteCount(style: .file))) → \(facts.weight)").font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                    Text((before.map { "\($0.formatted(.byteCount(style: .file))) → " } ?? "") + facts.weight).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
                 }
                 Spacer(minLength: 0)
             }

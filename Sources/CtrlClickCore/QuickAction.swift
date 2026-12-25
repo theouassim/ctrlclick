@@ -57,7 +57,8 @@ public struct QuickActions {
         let app = "'" + executable.path.replacingOccurrences(of: "'", with: "'\\''") + "'"
         return command.manifest.kind == .script
             ? "\(app) run \(command.id) -- \"$@\" >/dev/null 2>&1"
-            : "\(app) text \(command.id)"
+            // Même si l'app a disparu, l'action se termine sans erreur : sinon l'app appelante resterait bloquée.
+            : "\(app) text \(command.id) || true"
     }
 
     private func info(for command: Command) -> [String: Any] {
@@ -73,6 +74,8 @@ public struct QuickActions {
         } else {
             service["NSSendTypes"] = ["public.utf8-plain-text"]
             service["NSReturnTypes"] = ["public.utf8-plain-text"]
+            // Une IA peut dépasser les 30 secondes prévues par défaut.
+            service["NSTimeout"] = "180000"
         }
         return ["CFBundleIdentifier": "\(AppInfo.bundleID).action.\(command.id)", "CFBundleName": command.name,
                 "CFBundleShortVersionString": command.manifest.version, Self.marker: command.id, "NSServices": [service]]

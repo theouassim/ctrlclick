@@ -29,7 +29,11 @@ public struct Manifest: Codable, Hashable, Sendable {
     public var dependencies: [String]
     public var author: String
     public var version: String
+    /// Absent : une exécution par fichier. `all` : une seule fois avec tous les fichiers, pour les réunir.
+    public var input: InputMode?
 }
+
+public enum InputMode: String, Codable, Sendable { case all }
 
 public enum CommandCategory: String, CaseIterable, Sendable { case video, images, text, files }
 
@@ -52,9 +56,11 @@ public struct Command: Identifiable, Hashable, Sendable {
     public var fingerprint: String {
         let parts = [manifest.id, manifest.kind.rawValue, manifest.accepts.sorted().joined(separator: ","),
                      String(manifest.permissions.network), manifest.dependencies.sorted().joined(separator: ","), body]
+            + (manifest.input.map { [$0.rawValue] } ?? [])
         return sha256(Data(parts.joined(separator: "\u{0}").utf8))
     }
 
+    public var takesAllFiles: Bool { manifest.input == .all }
     public var acceptedTypes: [UTType] { manifest.accepts.compactMap { UTType($0) } }
 
     public func accepts(_ url: URL) -> Bool {
