@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="Resources/logo/mark-dark.svg">
+  <img src="Resources/logo/mark-light.svg" width="96" alt="ctrlclick logo: a mouse with its right button lifted">
+</picture>
+
 # ctrlclick
 
 **Describe a command. It's in your right-click menu.**

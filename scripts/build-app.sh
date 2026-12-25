@@ -13,6 +13,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 rm -f "$app/Contents/MacOS/ctrlclick"
 cp "$(swift build -c "$config" --show-bin-path)/ctrlclick" "$app/Contents/MacOS/ctrlclick"
 rsync -a --delete Resources/icons library "$app/Contents/Resources/"
+cp Resources/logo/AppIcon.icns "$app/Contents/Resources/"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -20,6 +21,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
   <key>CFBundleIdentifier</key><string>app.ctrlclick.mac</string>
   <key>CFBundleName</key><string>ctrlclick</string>
   <key>CFBundleExecutable</key><string>ctrlclick</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>0.1.0</string>
   <key>CFBundleVersion</key><string>1</string>

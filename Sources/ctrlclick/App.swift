@@ -35,13 +35,13 @@ struct CtrlClickApp: App {
         MenuBarExtra {
             MenuBarContent().environment(model)
         } label: {
-            if let image = Icon.image("mouse-pointer-click") { Image(nsImage: menuBarSize(image)) } else { Text(AppInfo.name) }
+            if let image = Icon.image("ctrlclick") { Image(nsImage: menuBarSize(image)) } else { Text(AppInfo.name) }
         }
     }
 
     private func menuBarSize(_ image: NSImage) -> NSImage {
         let copy = image.copy() as! NSImage
-        copy.size = NSSize(width: 16, height: 16)
+        copy.size = NSSize(width: 18, height: 18)
         return copy
     }
 }

@@ -26,6 +26,7 @@ Une IA d'essai : fournisseur « Compatible OpenAI » avec une adresse `http://lo
 - Partage (`Sharing.swift`) : un fichier `.ctrlclick` (JSON). `Sharing.check` est plus strict que `Validator.validate`, qui relit aussi les commandes déjà enregistrées : le durcir ferait disparaître celles de l'utilisateur.
 - Le projet est public : https://github.com/theouassim/ctrlclick. `AppInfo.publicRepository` fait apparaître « Proposer à la bibliothèque ».
 - Un second exemplaire de l'app lancé sans `CTRLCLICK_HOME` ferait viser ses actions rapides par les vraies commandes.
+- Logo : sources SVG et `AppIcon.icns` dans `Resources/logo`, version barre des menus dans `Resources/icons/ctrlclick.svg`. L'icns s'arrête à 64 px : avec des versions 16 et 32 px, macOS 26 ajoute un cadre gris.
 
 ## Avancement
 Faits : prototypes, moteur, trois écrans, création par IA et dictée, commandes de texte, réglages, partage par fichier, README, licence, guide.
