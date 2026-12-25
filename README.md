@@ -41,9 +41,11 @@ These work without an AI provider, except Reprompt.
 
 ## Install
 
-There is no download yet, so you build the app yourself. You need macOS 15 or later and Xcode 26 or later. From the project folder:
+There is no download yet, so you build the app yourself. You need macOS 15 or later and Xcode 26 or later.
 
 ```bash
+git clone https://github.com/theouassim/ctrlclick.git
+cd ctrlclick
 scripts/build-app.sh
 ```
 
