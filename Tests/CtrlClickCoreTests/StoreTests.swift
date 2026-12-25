@@ -68,7 +68,10 @@ final class StoreTests: XCTestCase {
         let library = Library(directory: copy)
         try library.writeIndex()
         let count = library.commands().count
-        XCTAssertEqual(count, 8)
+        // Toutes les commandes du dossier sont dans la bibliothèque, contributions comprises.
+        let folders = try FileManager.default.contentsOfDirectory(at: copy, includingPropertiesForKeys: nil).filter(\.hasDirectoryPath)
+        XCTAssertEqual(count, folders.count)
+        XCTAssertGreaterThanOrEqual(count, 8)
         let file = copy.appending(path: "miniature/run.sh")
         try Data((try String(contentsOf: file, encoding: .utf8) + "\n# altéré").utf8).write(to: file)
         XCTAssertEqual(library.commands().count, count - 1)

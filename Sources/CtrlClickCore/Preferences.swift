@@ -33,6 +33,8 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var openAIBaseURL = "https://api.openai.com/v1"
     public var dictationLocale: String?
     public var shortcut: Shortcut?
+    /// Nom affiché sur les commandes partagées.
+    public var authorName: String?
     /// Envois acceptés par l'utilisateur, par usage et par serveur.
     public var consents: Set<String> = []
 

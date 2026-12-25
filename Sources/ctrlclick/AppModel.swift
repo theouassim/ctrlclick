@@ -7,6 +7,9 @@ final class AppModel {
     enum Tab: Hashable { case commands, library }
     enum Route: Hashable { case editor(String) }
 
+    static let shared = AppModel()
+    @ObservationIgnored var showWindow: () -> Void = {}
+
     var tab: Tab = .commands
     var path: [Route] = []
     var commands: [Command] = []
@@ -14,6 +17,12 @@ final class AppModel {
     var libraryCommands: [Command] = []
     var expandedID: String?
     var errorMessage: String?
+    enum Sheet: Identifiable {
+        case received(Command), share(Command)
+        var id: String { switch self { case .received(let c): "reçue-\(c.id)"; case .share(let c): "partage-\(c.id)" } }
+    }
+    var sheet: Sheet?
+    var picksImport = false
     /// Montre l'invitation à connecter une IA.
     var showsNoAI = false
     var consentRequest: ConsentRequest?
@@ -94,6 +103,20 @@ final class AppModel {
 
     func save(_ command: Command) { perform { try store.save(command) }; refreshServices() }
     func add(_ command: Command) { perform { try store.save(command) } }
+
+    /// Un fichier `.ctrlclick` ouvert : on le montre, rien n'est encore ajouté.
+    func open(_ url: URL) {
+        do {
+            sheet = .received(Sharing.renamed(try Sharing.read(url), existing: commands + libraryCommands))
+        } catch { errorMessage = error.localizedDescription }
+    }
+    func addReceived(_ command: Command) {
+        add(command)
+        guard self.command(command.id) != nil else { return }
+        tab = .commands
+        path = [.editor(command.id)]
+    }
+
     func delete(_ command: Command) { perform { try store.delete(command) }; refreshServices() }
 
     private func refreshServices() { NSUpdateDynamicServices() }

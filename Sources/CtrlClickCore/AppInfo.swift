@@ -5,6 +5,13 @@ public enum AppInfo {
     public static let name = "ctrlclick"
     public static let bundleID = "app.ctrlclick.mac"
 
+    /// Adresse du projet, une fois public. Tant qu'elle est vide, l'app ne propose pas de contribuer à la bibliothèque.
+    static let publicRepository = ""
+    public static var contributionPage: URL? {
+        let address = env["CTRLCLICK_REPOSITORY"] ?? publicRepository
+        return address.isEmpty ? nil : URL(string: "\(address)/blob/main/CONTRIBUTING.md")
+    }
+
     private static let env = ProcessInfo.processInfo.environment
     private static let home = FileManager.default.homeDirectoryForCurrentUser
 

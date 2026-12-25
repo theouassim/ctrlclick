@@ -55,7 +55,7 @@ public struct Generator {
         let plain = name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en")).lowercased()
         let slug = String(plain.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "-" }.prefix(40)).split(separator: "-").joined(separator: "-")
         let base = slug.isEmpty ? "commande" : slug
-        return takenIDs.contains(base) ? (2...).lazy.map { "\(base)-\($0)" }.first { !takenIDs.contains($0) }! : base
+        return Sharing.freeID(base, taken: takenIDs)
     }
 
     // MARK: Format d'échange

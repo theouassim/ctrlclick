@@ -2,8 +2,19 @@ import AppKit
 import CtrlClickCore
 import SwiftUI
 
+/// Reçoit les fichiers `.ctrlclick` ouverts depuis le Finder. La fenêtre revient si elle était fermée.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard let url = urls.first(where: \.isFileURL) else { return }
+        AppModel.shared.showWindow()
+        AppModel.shared.open(url)
+        application.activate()
+    }
+}
+
 struct CtrlClickApp: App {
-    @State private var model = AppModel()
+    @NSApplicationDelegateAdaptor private var delegate: AppDelegate
+    @State private var model = AppModel.shared
 
     var body: some Scene {
         Window(AppInfo.name, id: "main") {
@@ -13,6 +24,11 @@ struct CtrlClickApp: App {
         }
         .defaultSize(width: 720, height: 520)
         .windowToolbarStyle(.unified)
+        .commands {
+            CommandGroup(replacing: .newItem) {
+                Button(tr("Importer une commande…", "Import a Command…")) { model.picksImport = true }.keyboardShortcut("o")
+            }
+        }
 
         Settings { SettingsView().environment(model) }
 
@@ -51,6 +67,7 @@ struct MenuBarContent: View {
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         @Bindable var model = model
@@ -96,6 +113,16 @@ struct RootView: View {
             if let request = model.consentRequest { Button(tr("Continuer", "Continue")) { model.grantConsent(request) } }
             Button(tr("Annuler", "Cancel"), role: .cancel) {}
         } message: { Text(model.consentMessage) }
+        .sheet(item: $model.sheet) { sheet in
+            switch sheet {
+            case .received(let command): ReceivedView(command: command)
+            case .share(let command): ShareView(command: command)
+            }
+        }
+        .fileImporter(isPresented: $model.picksImport, allowedContentTypes: [.sharedCommand]) {
+            if case .success(let url) = $0 { model.open(url) }
+        }
+        .onAppear { model.showWindow = { openWindow(id: "main") } }
         #if DEBUG
         .onAppear { if Preview.env["CTRLCLICK_SCREEN"] == "settings" { openSettings() }; Preview.apply(to: model) }
         #endif
@@ -106,13 +133,22 @@ struct RootView: View {
 /// Ouvre directement un écran, pour les captures : `CTRLCLICK_SCREEN=library`, `editor:video-framer`, `row:miniature`.
 @MainActor enum Preview {
     static let env = ProcessInfo.processInfo.environment
+    private static var isApplied = false
     static func apply(to model: AppModel) {
+        guard !isApplied else { return }
+        isApplied = true
         if let look = env["CTRLCLICK_APPEARANCE"] { NSApp.appearance = NSAppearance(named: look == "dark" ? .darkAqua : .aqua) }
         let parts = (env["CTRLCLICK_SCREEN"] ?? "").split(separator: ":").map(String.init)
         switch parts.first {
         case "library": model.tab = .library
         case "editor": model.path = [.editor(parts[1])]
         case "row": model.expandedID = parts[1]
+        case "share": model.sheet = model.command(parts[1]).map { .share($0) }
+        case "closed": DispatchQueue.main.asyncAfter(deadline: .now() + 1) { NSApp.windows.first { $0.title == AppInfo.name || $0.frame.width >= 560 }?.close() }
+        case "added":
+            model.open(URL(fileURLWithPath: parts[1]))
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { if case .received(let command) = model.sheet { model.sheet = nil; model.addReceived(command) } }
+        case "received": model.open(URL(fileURLWithPath: parts[1]))
         default: break
         }
         capture()

@@ -23,7 +23,11 @@ Une IA d'essai : fournisseur « Compatible OpenAI » avec une adresse `http://lo
 - Une action de texte ne doit jamais finir en erreur : macOS bloquerait l'app appelante. En cas d'échec, sortir avec 0 sans rien écrire.
 - Dictée : `DictationTranscriber` (macOS 26). La langue doit être réservée par l'app même si elle est déjà installée.
 - `input: "all"` dans `command.json` : une seule exécution avec tous les fichiers, pour les réunir.
+- Partage (`Sharing.swift`) : un fichier `.ctrlclick` (JSON). `Sharing.check` est plus strict que `Validator.validate`, qui relit aussi les commandes déjà enregistrées : le durcir ferait disparaître celles de l'utilisateur.
+- `AppInfo.publicRepository` est vide tant que le projet n'est pas public. Le remplir fait apparaître « Proposer à la bibliothèque ».
+- Un second exemplaire de l'app lancé sans `CTRLCLICK_HOME` ferait viser ses actions rapides par les vraies commandes.
 
 ## Avancement
-Faits : prototypes, moteur, trois écrans, création par IA et dictée, commandes de texte, réglages. Reste : partage, README, licence.
-Jamais essayés pour de vrai : un vrai fournisseur d'IA, le micro, le raccourci global (demande l'autorisation Accessibilité), le remplacement de texte dans plusieurs apps.
+Faits : prototypes, moteur, trois écrans, création par IA et dictée, commandes de texte, réglages, partage par fichier, README, licence, guide.
+Reste, une fois le projet public : l'adresse dans `AppInfo.publicRepository`, la mise à jour de la bibliothèque en ligne (elle suit aujourd'hui les versions de l'app), une version à télécharger. Ne rien publier sans l'accord d'Ouassim.
+Jamais essayés pour de vrai : un vrai fournisseur d'IA, le micro, le raccourci global (demande l'autorisation Accessibilité), le remplacement de texte dans plusieurs apps, l'envoi par AirDrop ou Mail, les tests automatiques sur GitHub.

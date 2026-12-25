@@ -17,16 +17,21 @@ struct LibraryView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Picker(tr("Catégorie", "Category"), selection: $category) {
-                    Text(tr("Tout", "All")).tag(CommandCategory?.none)
-                    Text(tr("Vidéo", "Video")).tag(CommandCategory?.some(.video))
-                    Text(tr("Images", "Images")).tag(CommandCategory?.some(.images))
-                    Text(tr("Texte", "Text")).tag(CommandCategory?.some(.text))
-                    Text(tr("Fichiers", "Files")).tag(CommandCategory?.some(.files))
+                HStack {
+                    Picker(tr("Catégorie", "Category"), selection: $category) {
+                        Text(tr("Tout", "All")).tag(CommandCategory?.none)
+                        Text(tr("Vidéo", "Video")).tag(CommandCategory?.some(.video))
+                        Text(tr("Images", "Images")).tag(CommandCategory?.some(.images))
+                        Text(tr("Texte", "Text")).tag(CommandCategory?.some(.text))
+                        Text(tr("Fichiers", "Files")).tag(CommandCategory?.some(.files))
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                    Spacer(minLength: 12)
+                    Button(tr("Importer…", "Import…")) { model.picksImport = true }
+                        .help(tr("Ajouter une commande reçue dans un fichier", "Add a command you received as a file"))
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
                 .padding(.horizontal, 14)
 
                 if results.isEmpty {
@@ -88,26 +93,10 @@ struct LibraryDetail: View {
     let command: Command
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(spacing: 14) {
-                Icon(name: command.manifest.icon, size: 26).foregroundStyle(.secondary)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(command.name).font(.title2.weight(.semibold))
-                    Text(tr("Par \(command.manifest.author)", "By \(command.manifest.author)")).foregroundStyle(.secondary)
-                }
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                Text(command.summary)
-                Text(command.permissionsLabel).foregroundStyle(.secondary)
-            }
-            CodeText(text: .constant(command.body), isEditable: false)
-            HStack {
-                Spacer()
-                Button(tr("Fermer", "Close")) { dismiss() }.keyboardShortcut(.cancelAction)
-                AddButton(command: command)
-            }
+        CommandSheet(command: command, subtitle: tr("Par \(command.manifest.author)", "By \(command.manifest.author)")) {} footer: {
+            Spacer()
+            Button(tr("Fermer", "Close")) { dismiss() }.keyboardShortcut(.cancelAction)
+            AddButton(command: command)
         }
-        .padding(24)
-        .frame(width: 560, height: 460)
     }
 }

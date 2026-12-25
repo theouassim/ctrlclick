@@ -104,7 +104,11 @@ struct CommandRow: View {
             }
             .font(.callout)
             .fixedSize(horizontal: false, vertical: true)
-            Button(tr("Essayer", "Try It")) { model.path = [.editor(command.id)] }.controlSize(.small)
+            HStack {
+                Button(tr("Essayer", "Try It")) { model.path = [.editor(command.id)] }
+                Button(tr("Partager…", "Share…")) { model.sheet = .share(command) }
+            }
+            .controlSize(.small)
         }
         .padding(.leading, 36)
         .padding(.bottom, 14)
@@ -116,6 +120,7 @@ struct CommandRow: View {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(command.body, forType: .string)
         } label: { Label { Text(tr("Copier le code", "Copy Code")) } icon: { menuIcon("code") } }
+        Button { model.sheet = .share(command) } label: { Label { Text(tr("Partager…", "Share…")) } icon: { menuIcon("share") } }
         Divider()
         Button(role: .destructive) { confirmsDelete = true } label: { Label { Text(tr("Supprimer…", "Delete…")) } icon: { menuIcon("trash-2") } }
     }

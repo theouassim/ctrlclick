@@ -41,7 +41,8 @@ public enum Validator {
         guard m.kind == .script else { return }
         guard !m.accepts.isEmpty, command.acceptedTypes.count == m.accepts.count else { throw ValidationError.types }
         guard !m.permissions.network else { throw ValidationError.network }
-        for line in command.body.split(separator: "\n") {
+        // `isNewline` et pas "\n" : Swift voit "\r\n" comme un seul caractère, et tout le script passerait pour un commentaire.
+        for line in command.body.split(whereSeparator: \.isNewline) {
             let code = line.trimmingCharacters(in: .whitespaces)
             if code.hasPrefix("#") { continue }
             for word in forbidden
