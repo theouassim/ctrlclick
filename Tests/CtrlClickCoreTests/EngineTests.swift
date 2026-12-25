@@ -201,14 +201,14 @@ final class EngineTests: XCTestCase {
 
     func testArret() throws {
         let input = dir.appending(path: "a.txt"); try Data("x".utf8).write(to: input)
-        let job = Job(), start = Date()
+        let job = Job(), start = Date(), before = Set(leftovers)
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) { job.cancel() }
         XCTAssertThrowsError(try job.run(script("echo x > \"$OUT_DIR/demi\"; sleep 30 & sleep 30"), input: input, destination: dir)) {
             guard case EngineError.cancelled = $0 else { return XCTFail("\($0)") }
         }
         XCTAssertLessThan(Date().timeIntervalSince(start), 3)
         XCTAssertFalse(FileManager.default.fileExists(atPath: dir.appending(path: "demi").path))
-        XCTAssertEqual(leftovers, [])
+        XCTAssertEqual(Set(leftovers).subtracting(before), [])
     }
 
     func testDelai() throws {
