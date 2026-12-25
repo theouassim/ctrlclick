@@ -9,7 +9,7 @@
     "fr": "Transforme un brouillon en prompt clair",
     "en": "Turns a rough draft into a clear prompt"
   },
-  "icon": "wand-sparkles",
+  "icon": "pen-line",
   "kind": "prompt",
   "accepts": [],
   "permissions": {

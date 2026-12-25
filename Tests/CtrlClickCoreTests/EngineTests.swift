@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import CtrlClickCore
 
@@ -121,14 +122,25 @@ final class EngineTests: XCTestCase {
     }
 
     func testWebpGardeLeSensDesPhotos() throws {
-        // Photo d'iPhone typique : pixels en paysage, avec l'indication « à tourner ».
-        let source = try image("photo.jpg", size: "300x200"), rotated = dir.appending(path: "tournee.jpg")
-        let image = try XCTUnwrap(CGImageSourceCreateWithURL(source as CFURL, nil))
-        let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(rotated as CFURL, "public.jpeg" as CFString, 1, nil))
-        CGImageDestinationAddImageFromSource(destination, image, 0, [kCGImagePropertyOrientation: 6] as CFDictionary)
-        XCTAssertTrue(CGImageDestinationFinalize(destination))
-        let output = try run(command("images-webp"), rotated).outputs[0]
-        XCTAssertTrue(try shell("sips", ["-g", "pixelWidth", output.path]).contains("200"))
+        // Un coin rouge en haut à gauche des pixels bruts : on vérifie où il arrive pour les 8 orientations EXIF.
+        let raw = dir.appending(path: "brut.png")
+        _ = try shell("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=blue:s=300x200,drawbox=0:0:100:60:red:fill", "-frames:v", "1", "-update", "1", raw.path])
+        let image = try XCTUnwrap(CGImageSourceCreateWithURL(raw as CFURL, nil))
+        let corner = [1: "HG", 2: "HD", 3: "BD", 4: "BG", 5: "HG", 6: "HD", 7: "BD", 8: "BG"]
+        for value in 1...8 {
+            let photo = dir.appending(path: "photo\(value).jpg")
+            let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(photo as CFURL, "public.jpeg" as CFString, 1, nil))
+            CGImageDestinationAddImageFromSource(destination, image, 0, [kCGImagePropertyOrientation: value] as CFDictionary)
+            XCTAssertTrue(CGImageDestinationFinalize(destination))
+            let output = try run(command("images-webp"), photo).outputs[0]
+            let result = try XCTUnwrap(NSBitmapImageRep(data: Data(contentsOf: output)))
+            let w = result.pixelsWide, h = result.pixelsHigh
+            XCTAssertEqual([w, h], value < 5 ? [300, 200] : [200, 300], "orientation \(value)")
+            let red = [("HG", 20, 20), ("HD", w - 20, 20), ("BG", 20, h - 20), ("BD", w - 20, h - 20)].filter {
+                let c = result.colorAt(x: $0.1, y: $0.2)!; return c.redComponent > 0.7 && c.blueComponent < 0.4
+            }.map(\.0)
+            XCTAssertEqual(red, [corner[value]!], "orientation \(value)")
+        }
     }
 
     // MARK: Originaux et noms
@@ -143,6 +155,14 @@ final class EngineTests: XCTestCase {
     func testRefuseUnMauvaisType() throws {
         let text = dir.appending(path: "note.txt"); try Data("x".utf8).write(to: text)
         XCTAssertThrowsError(try run(command("mov-mp4"), text))
+    }
+
+    func testFichierAbime() throws {
+        let broken = dir.appending(path: "cassee.mov"); try Data("pas une vidéo".utf8).write(to: broken)
+        XCTAssertThrowsError(try run(command("video-framer"), broken)) {
+            XCTAssertFalse($0.localizedDescription.contains("/var/"))
+            XCTAssertNotNil(($0 as? EngineError)?.technicalDetail)
+        }
     }
 
     // MARK: Scripts malveillants

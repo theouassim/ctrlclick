@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import ImageIO
 
 public enum EngineError: LocalizedError {
     case notApproved, notAScript, cancelled, timeout
@@ -17,10 +18,18 @@ public enum EngineError: LocalizedError {
         case .timeout: tr("La commande a pris trop de temps et a été arrêtée.", "The command took too long and was stopped.")
         case .unsupportedFile(let name): tr("« \(name) » n'est pas un type accepté par cette commande.", "“\(name)” isn't a type this command accepts.")
         case .missingTools(let tools): tr("Il manque \(tools.map(\.package).joined(separator: ", ")) sur ce Mac.", "\(tools.map(\.package).joined(separator: ", ")) is missing on this Mac.")
-        case .failed(let log): log.isEmpty ? tr("La commande a échoué.", "The command failed.") : log
+        case .failed: tr("Ce fichier n'a pas pu être traité. Il est peut-être abîmé.", "This file couldn't be processed. It may be damaged.")
         case .unsafeOutput(let name): tr("Résultat refusé : « \(name) » n'est pas un fichier ordinaire.", "Result refused: “\(name)” is not a regular file.")
         case .system(let text): text
         }
+    }
+}
+
+extension EngineError {
+    /// Message technique de l'outil, montré seulement dans l'écran d'essai.
+    public var technicalDetail: String? {
+        if case .failed(let log) = self, !log.isEmpty { return log }
+        return nil
     }
 }
 
@@ -68,7 +77,7 @@ public final class Job: @unchecked Sendable {
         let status = try execute(
             ["/usr/bin/sandbox-exec", "-D", "JOB=\(job.path)", "-p", Sandbox.profile, "/bin/bash", script.path, copy.path],
             environment: ["PATH": Dependency.directories.joined(separator: ":"), "HOME": tmpDir.path, "TMPDIR": tmpDir.path,
-                          "OUT_DIR": outDir.path, "UI_LANG": Lang.code, "LANG": "en_US.UTF-8", "LC_ALL": "en_US.UTF-8"],
+                          "OUT_DIR": outDir.path, "ORIENTATION": String(orientation(of: input)), "UI_LANG": Lang.code, "LANG": "en_US.UTF-8", "LC_ALL": "en_US.UTF-8"],
             directory: tmpDir.path, stdout: stdout.path, stderr: stderr.path, timeout: timeout)
 
         guard status == 0 else { throw EngineError.failed(tail(of: stderr)) }
@@ -178,6 +187,14 @@ public final class Job: @unchecked Sendable {
     }
 }
 
+/// Sens d'une photo selon la norme EXIF (1 à 8). `sips` ne le donne pas, on le fournit donc aux scripts.
+func orientation(of url: URL) -> Int {
+    guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+          let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+          let value = properties[kCGImagePropertyOrientation] as? Int, (1...8).contains(value) else { return 1 }
+    return value
+}
+
 /// Fichier ordinaire, sans suivre les liens.
 func isRegularFile(_ url: URL) -> Bool {
     var info = stat()
@@ -186,6 +203,15 @@ func isRegularFile(_ url: URL) -> Bool {
 }
 
 enum JobDirectory {
+    /// Après un arrêt brutal, une copie peut rester : on nettoie celles de plus d'un jour, dans notre dossier seulement.
+    static func removeStale() {
+        let items = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.creationDateKey])) ?? []
+        for item in items where UUID(uuidString: item.lastPathComponent) != nil {
+            let created = (try? item.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .now
+            if created < Date().addingTimeInterval(-86_400) { try? FileManager.default.removeItem(at: item) }
+        }
+    }
+
     static var root: URL {
         let temp = NSTemporaryDirectory()
         let real = realpath(temp, nil).map { pointer -> String in defer { free(pointer) }; return String(cString: pointer) } ?? temp

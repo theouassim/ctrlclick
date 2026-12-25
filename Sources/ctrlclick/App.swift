@@ -1,0 +1,127 @@
+import AppKit
+import CtrlClickCore
+import SwiftUI
+
+struct CtrlClickApp: App {
+    @State private var model = AppModel()
+
+    var body: some Scene {
+        Window(AppInfo.name, id: "main") {
+            RootView()
+                .environment(model)
+                .frame(minWidth: 560, minHeight: 420)
+        }
+        .defaultSize(width: 720, height: 520)
+        .windowToolbarStyle(.unified)
+
+        MenuBarExtra {
+            MenuBarContent().environment(model)
+        } label: {
+            if let image = Icon.image("mouse-pointer-click") { Image(nsImage: menuBarSize(image)) } else { Text(AppInfo.name) }
+        }
+    }
+
+    private func menuBarSize(_ image: NSImage) -> NSImage {
+        let copy = image.copy() as! NSImage
+        copy.size = NSSize(width: 16, height: 16)
+        return copy
+    }
+}
+
+struct MenuBarContent: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        ForEach(model.commands) { command in
+            Toggle(command.name, isOn: Binding(get: { model.isActive(command) }, set: { model.setActive(command, $0) }))
+                .disabled(model.needsAI(command))
+        }
+        Divider()
+        Button(tr("Ouvrir \(AppInfo.name)", "Open \(AppInfo.name)")) {
+            openWindow(id: "main")
+            NSApp.activate()
+        }
+        Button(tr("Quitter", "Quit")) { NSApp.terminate(nil) }.keyboardShortcut("q")
+    }
+}
+
+struct RootView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        NavigationStack(path: $model.path) {
+            Group {
+                switch model.tab {
+                case .commands: HomeView()
+                case .library: LibraryView()
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Picker(tr("Affichage", "View"), selection: $model.tab) {
+                        Text(tr("Mes commandes", "My Commands")).tag(AppModel.Tab.commands)
+                        Text(tr("Bibliothèque", "Library")).tag(AppModel.Tab.library)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                }
+            }
+            .toolbar(removing: .title)
+            .navigationDestination(for: AppModel.Route.self) { route in
+                if case .editor(let id) = route, let command = model.command(id) {
+                    EditorView(command: command).id(id)
+                }
+            }
+        }
+        .alert(tr("Impossible de continuer", "Couldn't continue"), isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
+            Button("OK") {}
+        } message: { Text(model.errorMessage ?? "") }
+        #if DEBUG
+        .onAppear { Preview.apply(to: model) }
+        #endif
+    }
+}
+
+#if DEBUG
+/// Ouvre directement un écran, pour les captures : `CTRLCLICK_SCREEN=library`, `editor:video-framer`, `row:miniature`.
+@MainActor enum Preview {
+    static let env = ProcessInfo.processInfo.environment
+    static func apply(to model: AppModel) {
+        if let look = env["CTRLCLICK_APPEARANCE"] { NSApp.appearance = NSAppearance(named: look == "dark" ? .darkAqua : .aqua) }
+        let parts = (env["CTRLCLICK_SCREEN"] ?? "").split(separator: ":").map(String.init)
+        switch parts.first {
+        case "library": model.tab = .library
+        case "editor": model.path = [.editor(parts[1])]
+        case "row": model.expandedID = parts[1]
+        default: break
+        }
+        capture()
+    }
+
+    /// `CTRLCLICK_CAPTURE=chemin.png` : l'app photographie sa propre fenêtre puis se ferme.
+    static func capture() {
+        guard let path = env["CTRLCLICK_CAPTURE"] else { return }
+        let delay = Double(env["CTRLCLICK_DELAY"] ?? "") ?? 1.5
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay - 0.6) { NSApp.activate(ignoringOtherApps: true) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+            let window = NSApp.windows.filter { $0.isVisible && $0.frame.height > 60 }.max { $0.frame.width < $1.frame.width }
+            if env["CTRLCLICK_CAPTURE_MODE"] == "draw", let view = window?.contentView?.superview ?? window?.contentView,
+               let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                // Écran verrouillé : la fenêtre se dessine elle-même.
+                view.cacheDisplay(in: view.bounds, to: bitmap)
+                try? bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+                exit(0)
+            }
+            if let window, let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage"),
+               let image = unsafeBitCast(symbol, to: Capture.self)(.null, 1 << 3, UInt32(window.windowNumber), 1)?.takeRetainedValue(),
+               let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) {
+                try? data.write(to: URL(fileURLWithPath: path))
+            }
+            exit(0)
+        }
+    }
+}
+#endif

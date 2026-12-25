@@ -30,6 +30,7 @@ public final class Store {
 
     /// Au premier lancement, ajoute les cinq commandes de départ, toutes inactives.
     public func prepare() throws {
+        JobDirectory.removeStale()
         if !state.seeded {
             for command in library.commands().filter({ Self.starterIDs.contains($0.id) }) where self.command(id: command.id) == nil {
                 try command.write(to: folder(command.id))

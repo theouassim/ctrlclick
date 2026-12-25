@@ -12,7 +12,7 @@
       "id": "images-webp",
       "files": {
         "command.json": "436d2e90e9ca5f183e5422d75af91ccfee3aba480e9e173a5d04eafacd65f61f",
-        "run.sh": "11b9d43442f2518d924a0060b5d636949a256074d81c2e83e291ebbf12f19a75"
+        "run.sh": "31c2fe0e0f8e73db850f9764c0cf435124dd7af14a5d6f889c526436b17e5988"
       }
     },
     {
@@ -32,7 +32,7 @@
     {
       "id": "reprompt",
       "files": {
-        "command.json": "46eb8dd235056a8cc491fffde24c9cc3e3efb9f500c9629b2ca846f97e2f0712",
+        "command.json": "ce757f06df955aa4f2d134d325b0b63f7e5fb8ec622036785fda7e9a92e1548f",
         "prompt.md": "7b7bb63af1daada0d8b2a65663e9d184012fe3fb826c11d7512145b824879ea3"
       }
     },
